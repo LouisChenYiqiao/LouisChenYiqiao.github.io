@@ -8,6 +8,7 @@
 - Separated narrow-screen fields and actions to prevent overlap, including at 320px width.
 - Added direct on-board editing with rotatable and flippable previews, self-overlapping moves, explicit Apply/Cancel and one-step undo. Blocked drafts preserve the last legal board.
 - Kept previous share links, browser saves, answers and deployment routing compatible.
+- Versioned changed interface assets to prevent stale CDN scripts from being mixed with new markup.
 
 ### Initial calendar puzzle
 

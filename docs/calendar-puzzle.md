@@ -63,3 +63,5 @@ The exhaustive script checks 366 valid month/day pairs times seven weekdays. Its
 Also check desktop and phone widths in a browser: mouse and touch dragging, tap placement, cancellation, image download, refresh restoration, homepage entry location, direct game access and Worker requests. Keep the homepage, hosting configuration and external administration routes intact.
 
 Publication follows the repository's existing `scripts/deploy.sh` workflow. All files are served directly by GitHub Pages; no Cloudflare deployment changes are needed.
+
+Changed interface assets use a release query (`v=20261202.2`) in HTML and module imports to avoid mixing new markup with cached older scripts. Bump the query on changed assets and their importers when a future interface update requires them to ship together.
