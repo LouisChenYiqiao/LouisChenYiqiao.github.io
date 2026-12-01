@@ -15,7 +15,9 @@ docs/maintenance.md
 docs/changelog.md
 ```
 
-The homepage contains a hero, an About section, and a Life & Creativity section. Their anchors are `top`, `about`, and `notes`. Navigation links and buttons should point to existing anchors.
+The homepage contains a hero, an About section, and a Life & Creativity section. Their anchors are `top`, `about`, and `notes`. A secondary Little things module below Notes links to `/games/calendar-puzzle/`. Navigation links and buttons should point to existing anchors.
+
+The [calendar puzzle guide](calendar-puzzle.md) documents its independent static subpage, browser saves, Worker solver and tests. Run `npm test` and `npm run test:all-dates` after changing puzzle logic. The project still has no install or build step.
 
 ## Editing content
 

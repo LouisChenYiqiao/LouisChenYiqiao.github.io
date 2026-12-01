@@ -1,0 +1,9 @@
+{
+  "name": "personal-homepage",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/calendar-puzzle.test.js",
+    "test:all-dates": "node scripts/verify-calendar-puzzle.js"
+  }
+}

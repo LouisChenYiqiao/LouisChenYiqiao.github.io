@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02
+
+- Added the self-contained English calendar puzzle at `/games/calendar-puzzle/` and a quiet homepage entry after Notes.
+- Added mouse/touch dragging, tap placement, real rotations and reflections, undo/redo and versioned browser saves.
+- Added independent full-answer viewing, cumulative piece steps and PNG export, backed by a local Web Worker exact-cover solver.
+- Added functional tests and an independent exhaustive check of all 2,562 valid month/day/weekday combinations.
+- Preserved the original homepage sections, navigation, deployment workflow and administration routing.
+
 ## 2026-11-10
 
 ### English content

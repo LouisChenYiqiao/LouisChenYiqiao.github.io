@@ -249,6 +249,14 @@ a:focus-visible {
 .note-card p { font-size: 14px; color: var(--text-muted); }
 
 /* ---------- Footer ---------- */
+.little-things { padding: 38px 0 48px; border-top: 1px solid var(--border); }
+.little-things h2 { font-size: 14px; color: var(--text-muted); font-weight: 600; margin-bottom: 14px; }
+.little-game { display: flex; align-items: center; gap: 16px; max-width: 650px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; }
+.little-game:hover { background: var(--bg-soft); }
+.game-symbol { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: 8px; background: #f1d17c; color: var(--text); font-weight: 700; }
+.little-game strong { display: block; font-size: 16px; }
+.little-game strong + span { display: block; font-size: 13px; color: var(--text-muted); }
+.game-link-label { margin-left: auto; font-size: 14px; color: var(--primary-deep); }
 .footer {
   background: #1c140d;
   color: rgba(255,255,255,.7);
