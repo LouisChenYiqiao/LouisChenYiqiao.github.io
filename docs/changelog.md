@@ -2,6 +2,13 @@
 
 ## 2026-12-02
 
+### Keyboard controls and interface cleanup
+
+- Added numbered piece selection, arrow-key preview movement, Enter to apply, Delete to return, and keyboard undo/redo alongside rotation and flip shortcuts.
+- Protected text entry, native button actions, dialogs and browser shortcuts from game key handling.
+- Shortened repeated instructions, moved feedback beside the board, added a collapsed shortcut guide and removed the duplicate phone control panel.
+- Verified keyboard-only play and the compact desktop and phone layouts.
+
 ### Calendar puzzle interaction fixes
 
 - Replaced the localized native date picker with independent English month, day and weekday selectors. Added an optional ISO calendar-date field with explicit weekday calculation.

@@ -22,3 +22,18 @@
 @media(max-width:680px){.cell-label{font-size:32px}.date-actions>.button{align-self:stretch}.date-actions .reveal{padding-inline:8px}}
 @media(max-width:680px){.mobile-dock:not([hidden]){display:block;position:fixed;z-index:30;bottom:0;left:0;right:0;background:#fffdf8f5;border-top:1px solid #d8ccb7;box-shadow:0 -5px 24px #30291f12;padding:8px 12px max(8px,env(safe-area-inset-bottom));backdrop-filter:blur(8px)}.dock-top,.dock-bottom{display:flex;gap:6px;align-items:center}.dock-top strong{font-size:.85rem;flex:1;white-space:nowrap}.dock-top .button{padding:8px 10px;min-height:42px;font-size:.8rem}.dock-bottom{margin-top:6px}.dock-bottom>span{font-size:.72rem;line-height:1.4;flex:1}.dock-bottom .button{min-height:42px;padding:8px 14px}.has-selection{padding-bottom:126px}.dragging .mobile-dock{pointer-events:none;opacity:.65}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* Keep help quiet; the board and selected-piece controls carry the interaction. */
+.status{min-height:1.5em;font-size:.8rem;text-align:center;margin-top:12px}
+.save-status{margin-top:4px;font-size:.7rem;color:#8c8375}
+.placement-help{font-size:.8rem;margin-top:14px;line-height:1.5}
+.piece-key{position:absolute;top:3px;right:5px;color:#9c907f;font:500 .6rem ui-monospace,SFMono-Regular,Consolas,monospace}
+.keyboard-help{font-size:.8rem;color:var(--muted);padding:0 6px}
+.keyboard-help summary{cursor:pointer;min-height:36px;display:list-item;padding-block:6px}
+.shortcut-grid{margin:8px 0;display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.shortcut-grid div{min-width:0}.shortcut-grid dt{color:var(--ink);margin:0}.shortcut-grid dd{margin:3px 0 0;font-size:.75rem}
+.shortcut-grid kbd{font:500 .72rem ui-monospace,SFMono-Regular,Consolas,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:2px 4px;background:#fffefb;white-space:nowrap}
+.keyboard-help>p{font-size:.7rem;margin-top:12px}
+.rules{padding-block:28px;margin-top:10px;border-top:1px solid var(--line)}
+.rules h2{font-size:1rem;margin-bottom:12px}.rule-columns{gap:24px}.rule-columns p{font-size:.8rem;line-height:1.7}.rule-columns strong{display:block;margin-bottom:4px}
+@media(max-width:680px){.control-panel,.piece-key{display:none}.keyboard-help{display:none}.rules{margin-top:24px}.rule-columns{gap:12px}.rule-columns strong{display:inline;margin:0}.intro{padding-bottom:22px}.date-summary>span{width:auto}.calendar-date{margin-top:10px}.date-panel{padding-bottom:10px}}

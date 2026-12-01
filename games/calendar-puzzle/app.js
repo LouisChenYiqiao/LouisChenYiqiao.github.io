@@ -3,8 +3,9 @@ import { ORIENTATIONS, transformedOrientation } from './geometry.js';
 import { parseDate, localDateString, daysInMonth, emptyPieces, isComplete, solutionPieces } from './rules.js';
 import { initialSelection, puzzleSelection, calendarSelection, selectionQuery } from './date-selection.js?v=20261202.3';
 import { Game, loadArchive, saveGame } from './state.js';
-import { createTray, renderBoard, shapeGroup, svgElement, answerCanvas } from './render.js?v=20261202.3';
-import { pointerToGrid, anchoredPlacement, dragScrollSpeed, placementPreview, transformPreview } from './interaction.js?v=20261202.3';
+import { createTray, renderBoard, shapeGroup, svgElement, answerCanvas } from './render.js?v=20261202.4';
+import { pointerToGrid, anchoredPlacement, dragScrollSpeed, placementPreview, transformPreview, keyboardPreview, movePreview } from './interaction.js?v=20261202.4';
+import { shortcutForEvent } from './keyboard.js?v=20261202.4';
 
 const $=id=>document.getElementById(id);
 const ui=Object.fromEntries(['month','day','date','calendar-form','weekday','today','reveal','targets','date-error','board','progress','success','undo','redo','restart','save-status','tray','pieces','selected-title','selected-location','left','right','flip','return','place','cancel','placement-help','status','answer-viewed','answer-dialog','answer-date','answer-status','answer-result','answer-board','close-answer','retry-answer','full-mode','step-mode','step-controls','previous-step','next-step','step-label','answer-legend','save-image','image-download','restart-dialog','keep-playing','confirm-restart','drag-ghost','mobile-dock','dock-title','dock-status','dock-left','dock-right','dock-flip','dock-return','dock-place','dock-cancel'].map(id=>[id,$(id)]));
@@ -40,12 +41,12 @@ function tapPreview(x,y) {
   const placement=anchoredPlacement(orientation,ORIENTATIONS[selected][orientation][0],x,y);
   pending=previewFor(selected,placement.x,placement.y,orientation);
   render();
-  announce(pending.valid?'That fits. Confirm to keep this position.':'Blocked preview. Tap another square or rotate again. Your board is unchanged.',pending.valid?'good':'error');
+  announce(pending.valid?'Fits. Apply to keep it.':'Blocked. Move or rotate the preview.',pending.valid?'good':'error');
 }
 function selectPiece(id) {
   if(Date.now()<suppressClickUntil||drag) return;
   selected=id;pending=null;render();
-  announce(game.pieces[id].x===null?`Piece ${id} selected. Tap a board square or drag it into place.`:`Editing piece ${id}. Rotate, flip, tap a new position or drag it.`);
+  announce(game.pieces[id].x===null?`Piece ${id}. Drag or tap to place.`:`Piece ${id}. Move, rotate or flip.`);
 }
 const updateTray=createTray(ui.pieces,selectPiece);
 
@@ -66,7 +67,7 @@ function render() {
   ui.place.disabled=!pending?.valid||!hasChange;ui['dock-place'].disabled=ui.place.disabled;
   ui.place.textContent=editing?'Apply changes':'Confirm placement';ui['dock-place'].textContent=editing?'Apply':'Place';
   ui.cancel.disabled=!selected;ui['dock-cancel'].disabled=!selected;
-  ui['placement-help'].textContent=selected?`Tap a square to position the lettered ${selected} square there. Rotate or flip the preview, then ${editing?'apply changes':'confirm'}. Cancel keeps your board unchanged.`:'Tap a piece in the tray or on the board to select it. No need to return placed pieces before editing.';
+  ui['placement-help'].textContent=selected?'Move the lettered square. Apply when it fits.':'Select any piece in the tray or on the board.';
   ui['mobile-dock'].hidden=!selected;ui['dock-title'].textContent=selected?`Piece ${selected}`:'';
   document.body.classList.toggle('has-selection',Boolean(selected));
 }
@@ -106,28 +107,29 @@ ui.today.addEventListener('click',()=>{
   switchDate(calendarSelection(ui.date.value));
 });
 
-function afterMove(message) {
-  selected=null;pending=null;render();persist();announce(game.complete?'A perfect fit! Every piece is in place.':message,'good');
+function afterMove(message,keepSelection=false) {
+  if(!keepSelection) selected=null;
+  pending=null;render();persist();announce(game.complete?'A perfect fit!':message,'good');
 }
 function transform(operation) {
   if(!selected||drag) return;
   const placement=currentPlacement(selected),before=placement.orientation;
   if(transformedOrientation(selected,before,operation)===before) {
-    announce(`Piece ${selected} has the same shape after that transformation.`);return;
+    announce('Same shape in this orientation.');return;
   }
   if(placement.x===null) {
     game.transform(selected,operation);render();persist();
-    announce(`Piece ${selected} ${operation==='flip'?'flipped':'rotated'}. Tap a board square to place it.`);
+    announce(`Piece ${selected} ${operation==='flip'?'flipped':'rotated'}.`);
     return;
   }
   pending=transformPreview(game.level,game.pieces,selected,placement,operation);
   render();
-  announce(pending.valid?'Preview fits. Apply to save this change.':'Blocked preview. Tap a new position or rotate again. The original piece is kept.',pending.valid?'good':'error');
+  announce(pending.valid?'Fits. Apply to keep it.':'Blocked. Move or rotate the preview.',pending.valid?'good':'error');
 }
-function confirmPlacement() {
+function confirmPlacement(keepSelection=false) {
   if(!pending?.valid||!selected) return;
   const {orientation,x,y}=pending;
-  if(game.place(selected,{orientation,x,y})) afterMove(`Piece ${selected} placed.`);
+  if(game.place(selected,{orientation,x,y})) afterMove(`Piece ${selected} placed.`,keepSelection);
   else {pending=null;render();announce('The piece is already in that position.');}
 }
 function returnPiece() {
@@ -141,7 +143,7 @@ for(const prefix of ['', 'dock-']) {
   ui[`${prefix}right`].addEventListener('click',()=>transform('right'));
   ui[`${prefix}flip`].addEventListener('click',()=>transform('flip'));
   ui[`${prefix}return`].addEventListener('click',returnPiece);
-  ui[`${prefix}place`].addEventListener('click',confirmPlacement);
+  ui[`${prefix}place`].addEventListener('click',()=>confirmPlacement());
   ui[`${prefix}cancel`].addEventListener('click',cancelSelection);
 }
 ui.undo.addEventListener('click',()=>{cancelDrag();if(game.undo()) afterMove('Last change undone.');});
@@ -275,11 +277,30 @@ window.addEventListener('blur',cancelDrag);
 document.addEventListener('visibilitychange',()=>{if(document.hidden) {cancelDrag();persist();}});
 window.addEventListener('pagehide',persist);
 window.addEventListener('keydown',event=>{
-  if(ui['answer-dialog'].open||ui['restart-dialog'].open||event.ctrlKey||event.metaKey||event.altKey) return;
-  if(event.target.closest('input,select,textarea,[contenteditable="true"]')) return;
-  if(event.key==='Escape') {event.preventDefault();cancelSelection();}
-  if(!drag&&selected&&event.key.toLowerCase()==='r') {event.preventDefault();transform(event.shiftKey?'left':'right');}
-  if(!drag&&selected&&event.key.toLowerCase()==='f') {event.preventDefault();transform('flip');}
+  const command=shortcutForEvent(event,{
+    editing:Boolean(event.target.closest('input,select,textarea,[contenteditable="true"]')),
+    modal:ui['answer-dialog'].open||ui['restart-dialog'].open,
+    nativeEnter:Boolean(event.target.closest('button,a,summary'))
+  });
+  if(!command||drag&&command.action!=='cancel') return;
+  if(['move','transform','apply','return','cancel'].includes(command.action)&&!selected&&!drag) return;
+  event.preventDefault();
+  if(command.action==='select') {
+    selected=command.id;pending=keyboardPreview(game.level,game.pieces,selected);render();
+    capture.focus({preventScroll:true});
+    announce(`Piece ${selected}. Arrows move, Enter applies.`);return;
+  }
+  if(command.action==='move') {
+    const placement=currentPlacement(selected);
+    pending=movePreview(game.level,game.pieces,selected,placement.x===null?keyboardPreview(game.level,game.pieces,selected):placement,command.dx,command.dy);
+    render();announce(pending.valid?'Fits. Enter to apply.':'Blocked. Move or rotate.',pending.valid?'good':'error');return;
+  }
+  if(command.action==='transform') transform(command.operation);
+  if(command.action==='apply') confirmPlacement(true);
+  if(command.action==='return') returnPiece();
+  if(command.action==='cancel') cancelSelection();
+  if(command.action==='undo'&&game.undo()) afterMove('Last change undone.');
+  if(command.action==='redo'&&game.redo()) afterMove('Change restored.');
 });
 
 function answerFailure(message) {

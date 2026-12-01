@@ -6,8 +6,9 @@ import { makeLevel, emptyPieces, canPlace, validPieces, isComplete, solutionPiec
 import { Game, loadArchive, saveGame, SAVE_KEY } from '../games/calendar-puzzle/state.js';
 import { solveComplete, solveContinuation } from '../games/calendar-puzzle/solver.js';
 import { independentCheck } from './calendar-independent-check.js';
-import { pointerToGrid, anchoredPlacement, dragScrollSpeed, placementPreview, transformPreview } from '../games/calendar-puzzle/interaction.js';
+import { pointerToGrid, anchoredPlacement, dragScrollSpeed, placementPreview, transformPreview, keyboardPreview, movePreview } from '../games/calendar-puzzle/interaction.js';
 import { puzzleSelection, calendarSelection, initialSelection, selectionQuery } from '../games/calendar-puzzle/date-selection.js';
+import { shortcutForEvent } from '../games/calendar-puzzle/keyboard.js';
 
 const level=makeLevel(12,2,3);
 const solved=solveComplete(level);
@@ -83,6 +84,44 @@ test('draft transformations preserve the lettered anchor for every orientation',
       assert.equal(next.x+ax,start.anchorX);assert.equal(next.y+ay,start.anchorY);
     }
   }
+});
+test('keyboard commands cover selection and editing without stealing text or browser shortcuts',()=>{
+  for(let i=0;i<10;i++) assert.deepEqual(shortcutForEvent({key:String((i+1)%10)}),{action:'select',id:'ABCDEFGHIJ'[i]});
+  assert.deepEqual(shortcutForEvent({key:'ArrowLeft'}),{action:'move',dx:-1,dy:0});
+  assert.deepEqual(shortcutForEvent({key:'R',shiftKey:true}),{action:'transform',operation:'left'});
+  assert.deepEqual(shortcutForEvent({key:'f'}),{action:'transform',operation:'flip'});
+  assert.equal(shortcutForEvent({key:'Enter'}).action,'apply');
+  assert.equal(shortcutForEvent({key:'Delete'}).action,'return');
+  assert.equal(shortcutForEvent({key:'Escape'}).action,'cancel');
+  assert.equal(shortcutForEvent({key:'z',metaKey:true}).action,'undo');
+  assert.equal(shortcutForEvent({key:'Z',ctrlKey:true,shiftKey:true}).action,'redo');
+  assert.equal(shortcutForEvent({key:'y',ctrlKey:true}).action,'redo');
+  for(const key of ['1','r','f','ArrowLeft','Enter','Backspace','z']) {
+    assert.equal(shortcutForEvent({key},{editing:true}),null);
+    assert.equal(shortcutForEvent({key},{modal:true}),null);
+    assert.equal(shortcutForEvent({key,altKey:true}),null);
+    assert.equal(shortcutForEvent({key,isComposing:true}),null);
+    assert.equal(shortcutForEvent({key,defaultPrevented:true}),null);
+  }
+  assert.equal(shortcutForEvent({key:'r',metaKey:true}),null);
+  assert.equal(shortcutForEvent({key:'1',ctrlKey:true}),null);
+  assert.equal(shortcutForEvent({key:'Enter'},{nativeEnter:true}),null);
+});
+test('keyboard-only placement, repeated movement, rotation and undo preserve integer state',()=>{
+  const game=new Game(level),original=game.snapshot();
+  let preview=keyboardPreview(level,game.pieces,'A');
+  assert(preview.valid);
+  for(let i=0;i<3;i++) preview=movePreview(level,game.pieces,'A',preview,0,1);
+  preview=transformPreview(level,game.pieces,'A',preview,'right');
+  assert(preview.valid);assert.deepEqual(game.snapshot(),original);
+  assert(game.place('A',preview));assert.equal(game.past.length,1);
+  assert(game.undo());assert.deepEqual(game.pieces,original.pieces);assert(game.redo());
+  preview=keyboardPreview(level,game.pieces,'A');
+  for(let i=0;i<50;i++) preview=movePreview(level,game.pieces,'A',preview,-1,-1);
+  assert.equal(preview.anchorX,0);assert.equal(preview.anchorY,0);
+  for(let i=0;i<50;i++) preview=movePreview(level,game.pieces,'A',preview,1,1);
+  assert.equal(preview.anchorX,6);assert.equal(preview.anchorY,7);
+  assert.equal(preview.valid,false);assert.equal(game.pieces.A.y,3);
 });
 test('collision, boundary and targets; moves exclude the piece itself',()=>{
   const game=new Game(level);

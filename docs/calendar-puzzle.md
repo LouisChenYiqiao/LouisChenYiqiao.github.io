@@ -8,7 +8,7 @@ The standalone game lives at `/games/calendar-puzzle/`. The homepage links to it
 - Leave the highlighted month, day and weekday squares open. Cover the other 47 squares with all ten pieces.
 - Drag with a mouse or touch, or select a piece, tap a board square, and confirm. In tap mode, the piece's lettered square is the anchor. A phone toolbar keeps transformations and confirmation within reach.
 - Select a placed piece directly to edit it without returning it to the tray. Rotate, flip or tap a new square to preview changes, then choose **Apply changes** (or **Apply** in the phone toolbar). The lettered anchor stays in place when rotating or flipping. A blocked preview may be repositioned before confirmation; the saved board remains legal and unchanged until applied. **Cancel** discards the preview. Dragging still places immediately when valid and rolls back when invalid.
-- R rotates right, Shift + R rotates left, F flips, and Esc cancels selection. Date and other text controls retain their normal keyboard behavior.
+- **1-9, 0** select pieces A-J and start a placement preview. **Arrow keys** move one square, **R / Shift + R** rotate right / left, **F** flips, **Enter** applies, **Esc** cancels, and **Delete / Backspace** returns the selected piece. **Z / Y** undo / redo; Ctrl or Cmd + Z, Shift + Z and Y are supported too. Enter keeps a keyboard-selected piece active for further edits. Date fields, other text controls, native Enter actions and open dialogs keep their normal keyboard behavior. The desktop **Keyboard shortcuts** disclosure lists the controls.
 - Undo and redo include placements, moves, transformations and restart. Restart requires confirmation.
 
 ## Answers for physical puzzles
@@ -32,6 +32,7 @@ All runtime files are in `games/calendar-puzzle/`:
 | `state.js` | Undo/redo, versioned and validated browser saves |
 | `interaction.js` | Non-mutating edit previews, stable letter anchors and bounded drag scrolling |
 | `date-selection.js` | Independent puzzle dates, real calendar dates and compatible share links |
+| `keyboard.js` | Shortcut mapping with input, dialog, composition and browser-modifier guards |
 | `solver.js` | Algorithm X with Dancing Links and smallest-column selection |
 | `solver-worker.js` | Background solving, verified answers and in-memory cache |
 | `render.js` | SVG rendering and local PNG generation |
@@ -56,7 +57,7 @@ npm run test:all-dates
 
 For a Safari-compatible local preview, run `python3 scripts/preview.py` and open `http://127.0.0.1:8766/games/calendar-puzzle/`. The preview handler only removes HTTPS upgrading from loopback HTML responses and never modifies published files.
 
-Tests cover exact areas and shape orientation counts, local-date edge cases, collision and rollback, transformations, moving a piece over its own previous cells, undo/redo/restart, valid and corrupt saves, different winning arrangements, all requested answer-entry states, constrained dead ends and solver timeout semantics. Pointer-anchor tests cover every cell and orientation at four render widths, with separate edge-scrolling checks. Regression tests cover independent date selection, short-month clamping, leap-day calendar input, legacy links, blocked edit previews, atomic undo after a rotate-and-move edit, and stable letter anchors through all transformations.
+Tests cover exact areas and shape orientation counts, local-date edge cases, collision and rollback, transformations, moving a piece over its own previous cells, undo/redo/restart, valid and corrupt saves, different winning arrangements, all requested answer-entry states, constrained dead ends and solver timeout semantics. Pointer-anchor tests cover every cell and orientation at four render widths, with separate edge-scrolling checks. Regression tests cover independent date selection, short-month clamping, leap-day calendar input, legacy links, blocked edit previews, atomic undo after a rotate-and-move edit, and stable letter anchors through all transformations, keyboard-only placement and editing, shortcut guards, and bounded arrow-key movement.
 
 The exhaustive script checks 366 valid month/day pairs times seven weekdays. Its oracle imports neither game rules nor game transformations: it independently reconstructs board boundaries, target cells and allowed transformations of the supplied originals, then verifies each returned covering. Do not replace this check with a comparison against one stored answer.
 
@@ -64,4 +65,4 @@ Also check desktop and phone widths in a browser: mouse and touch dragging, tap 
 
 Publication follows the repository's existing `scripts/deploy.sh` workflow. All files are served directly by GitHub Pages; no Cloudflare deployment changes are needed.
 
-Changed interface assets use a release query (`v=20261202.3`) in HTML and module imports to avoid mixing new markup with cached older scripts. Bump the query on changed assets and their importers when a future interface update requires them to ship together.
+Changed interface assets use a release query (`v=20261202.4`) in HTML and module imports to avoid mixing new markup with cached older scripts. Bump the query on changed assets and their importers when a future interface update requires them to ship together.

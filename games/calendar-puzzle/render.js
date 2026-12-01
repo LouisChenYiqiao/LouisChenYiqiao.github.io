@@ -53,12 +53,14 @@ export function renderBoard(svg,{level,pieces,selected=null,preview=null,draggin
 }
 export function createTray(container,onSelect) {
   const buttons=new Map();
-  for(const piece of PIECES) {
+  for(const [index,piece] of PIECES.entries()) {
     const button=document.createElement('button');
     button.className='piece-tile';button.type='button';button.dataset.piece=piece.id;
+    button.setAttribute('aria-keyshortcuts',String((index+1)%10));
     const svg=svgElement('svg',{viewBox:'-25 -25 450 450','aria-hidden':'true'});
     const label=document.createElement('span');label.className='tile-label';
-    button.append(svg,label);button.addEventListener('click',()=>onSelect(piece.id));
+    const shortcut=document.createElement('kbd');shortcut.className='piece-key';shortcut.textContent=String((index+1)%10);shortcut.setAttribute('aria-hidden','true');
+    button.append(svg,label,shortcut);button.addEventListener('click',()=>onSelect(piece.id));
     container.append(button);buttons.set(piece.id,{button,svg,label});
   }
   return (pieces,selected,preview=null)=>{
