@@ -1,10 +1,10 @@
 import { PIECES, MONTHS } from './data.js';
 import { ORIENTATIONS, transformedOrientation } from './geometry.js';
 import { parseDate, localDateString, daysInMonth, emptyPieces, isComplete, solutionPieces } from './rules.js';
-import { initialSelection, puzzleSelection, calendarSelection, selectionQuery } from './date-selection.js?v=20261202.2';
+import { initialSelection, puzzleSelection, calendarSelection, selectionQuery } from './date-selection.js?v=20261202.3';
 import { Game, loadArchive, saveGame } from './state.js';
-import { createTray, renderBoard, shapeGroup, svgElement, answerCanvas } from './render.js?v=20261202.2';
-import { pointerToGrid, anchoredPlacement, dragScrollSpeed, placementPreview, transformPreview } from './interaction.js?v=20261202.2';
+import { createTray, renderBoard, shapeGroup, svgElement, answerCanvas } from './render.js?v=20261202.3';
+import { pointerToGrid, anchoredPlacement, dragScrollSpeed, placementPreview, transformPreview } from './interaction.js?v=20261202.3';
 
 const $=id=>document.getElementById(id);
 const ui=Object.fromEntries(['month','day','date','calendar-form','weekday','today','reveal','targets','date-error','board','progress','success','undo','redo','restart','save-status','tray','pieces','selected-title','selected-location','left','right','flip','return','place','cancel','placement-help','status','answer-viewed','answer-dialog','answer-date','answer-status','answer-result','answer-board','close-answer','retry-answer','full-mode','step-mode','step-controls','previous-step','next-step','step-label','answer-legend','save-image','image-download','restart-dialog','keep-playing','confirm-restart','drag-ghost','mobile-dock','dock-title','dock-status','dock-left','dock-right','dock-flip','dock-return','dock-place','dock-cancel'].map(id=>[id,$(id)]));

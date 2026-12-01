@@ -64,4 +64,4 @@ Also check desktop and phone widths in a browser: mouse and touch dragging, tap 
 
 Publication follows the repository's existing `scripts/deploy.sh` workflow. All files are served directly by GitHub Pages; no Cloudflare deployment changes are needed.
 
-Changed interface assets use a release query (`v=20261202.2`) in HTML and module imports to avoid mixing new markup with cached older scripts. Bump the query on changed assets and their importers when a future interface update requires them to ship together.
+Changed interface assets use a release query (`v=20261202.3`) in HTML and module imports to avoid mixing new markup with cached older scripts. Bump the query on changed assets and their importers when a future interface update requires them to ship together.
