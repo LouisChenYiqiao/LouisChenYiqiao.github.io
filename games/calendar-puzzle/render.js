@@ -41,7 +41,13 @@ export function renderBoard(svg,{level,pieces,selected=null,preview=null,draggin
   }
   if(preview) {
     const g=shapeGroup(preview.id,preview.orientation,preview);
-    g.setAttribute('class',`preview ${preview.valid?'valid':'invalid'}`);fragment.append(g);
+    g.setAttribute('class',`preview ${preview.valid?'valid':'invalid'}${interactive?' board-piece':''}`);
+    if(interactive) {
+      g.dataset.piece=preview.id;g.dataset.preview='true';
+      g.setAttribute('role','button');g.setAttribute('tabindex','0');
+      g.setAttribute('aria-label',`Preview for piece ${preview.id}, ${preview.valid?'valid':'blocked'}. Drag to reposition or use Apply changes.`);
+    }
+    fragment.append(g);
   }
   svg.replaceChildren(fragment);
 }
@@ -55,15 +61,16 @@ export function createTray(container,onSelect) {
     button.append(svg,label);button.addEventListener('click',()=>onSelect(piece.id));
     container.append(button);buttons.set(piece.id,{button,svg,label});
   }
-  return (pieces,selected)=>{
+  return (pieces,selected,preview=null)=>{
     for(const piece of PIECES) {
       const {button,svg,label}=buttons.get(piece.id);const p=pieces[piece.id];
       button.setAttribute('aria-pressed',String(selected===piece.id));
       button.setAttribute('aria-label',`Piece ${piece.id}, ${piece.name}, ${p.x===null?'in tray':'on board'}`);
       button.classList.toggle('placed',p.x!==null);label.textContent=p.x===null?piece.id:'Placed';
-      const cells=ORIENTATIONS[piece.id][p.orientation];
+      const orientation=preview?.id===piece.id?preview.orientation:p.orientation;
+      const cells=ORIENTATIONS[piece.id][orientation];
       const width=Math.max(...cells.map(c=>c[0]))+1,height=Math.max(...cells.map(c=>c[1]))+1;
-      svg.replaceChildren(shapeGroup(piece.id,p.orientation,{x:(4-width)/2,y:(4-height)/2}));
+      svg.replaceChildren(shapeGroup(piece.id,orientation,{x:(4-width)/2,y:(4-height)/2}));
     }
   };
 }

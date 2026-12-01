@@ -1,21 +1,21 @@
-import { PIECES, WEEKDAYS } from './data.js';
+import { PIECES, MONTHS } from './data.js';
 import { ORIENTATIONS, transformedOrientation } from './geometry.js';
-import { parseDate, localDateString, weekdayForDate, makeLevel, canPlace, emptyPieces, isComplete, solutionPieces } from './rules.js';
+import { parseDate, localDateString, daysInMonth, emptyPieces, isComplete, solutionPieces } from './rules.js';
+import { initialSelection, puzzleSelection, calendarSelection, selectionQuery } from './date-selection.js';
 import { Game, loadArchive, saveGame } from './state.js';
 import { createTray, renderBoard, shapeGroup, svgElement, answerCanvas } from './render.js';
-import { pointerToGrid, anchoredPlacement, dragScrollSpeed } from './interaction.js';
+import { pointerToGrid, anchoredPlacement, dragScrollSpeed, placementPreview, transformPreview } from './interaction.js';
 
 const $=id=>document.getElementById(id);
-const ui=Object.fromEntries(['date','weekday','today','reveal','targets','weekday-note','date-error','board','progress','success','undo','redo','restart','save-status','tray','pieces','selected-title','selected-location','left','right','flip','return','place','cancel','placement-help','status','answer-viewed','answer-dialog','answer-date','answer-status','answer-result','answer-board','close-answer','retry-answer','full-mode','step-mode','step-controls','previous-step','next-step','step-label','answer-legend','save-image','image-download','restart-dialog','keep-playing','confirm-restart','drag-ghost','mobile-dock','dock-title','dock-status','dock-left','dock-right','dock-flip','dock-return','dock-place','dock-cancel'].map(id=>[id,$(id)]));
+const ui=Object.fromEntries(['month','day','date','calendar-form','weekday','today','reveal','targets','date-error','board','progress','success','undo','redo','restart','save-status','tray','pieces','selected-title','selected-location','left','right','flip','return','place','cancel','placement-help','status','answer-viewed','answer-dialog','answer-date','answer-status','answer-result','answer-board','close-answer','retry-answer','full-mode','step-mode','step-controls','previous-step','next-step','step-label','answer-legend','save-image','image-download','restart-dialog','keep-playing','confirm-restart','drag-ghost','mobile-dock','dock-title','dock-status','dock-left','dock-right','dock-flip','dock-return','dock-place','dock-cancel'].map(id=>[id,$(id)]));
 let storage;
 try { storage=window.localStorage; } catch { storage={getItem:()=>null,setItem:()=>{throw new Error('Unavailable');}}; }
 const archive=loadArchive(storage);
 const params=new URLSearchParams(location.search);
-const initialDate=parseDate(params.get('date')||'')?params.get('date'):localDateString();
-const initialWeekday=/^[0-6]$/.test(params.get('weekday')||'')?Number(params.get('weekday')):weekdayForDate(initialDate);
-ui.date.value=initialDate;ui.weekday.value=String(initialWeekday);
-const initialParts=parseDate(initialDate);
-let game=new Game(makeLevel(initialParts.month,initialParts.day,initialWeekday),archive.levels[`${initialParts.month}-${initialParts.day}-${initialWeekday}`]);
+ui.date.value=parseDate(params.get('date')||'')?params.get('date'):localDateString();
+ui.month.replaceChildren(...MONTHS.map((month,index)=>new Option(month,String(index+1))));
+const initialLevel=initialSelection(params);
+let game=new Game(initialLevel,archive.levels[initialLevel.key]);
 let selected=null, pending=null, drag=null, suppressClickUntil=0, saveOK=true;
 let dragFrame=null;
 let worker=null, requestId=0, answer=null, answerMode='full', step=0, imageUrl=null;
@@ -28,91 +28,101 @@ function persist() {
   saveOK=saveGame(storage,archive,game);
   ui['save-status'].textContent=saveOK?'Saved in this browser.':'Storage is unavailable or full. Keep this tab open to retain progress.';
 }
-function previewFor(id,x,y) {
-  const placement={orientation:game.pieces[id].orientation,x,y};
-  return {id,...placement,valid:canPlace(game.level,game.pieces,id,placement)};
+function currentPlacement(id) {
+  return pending?.id===id?pending:game.pieces[id];
+}
+function previewFor(id,x,y,orientation=currentPlacement(id).orientation) {
+  return placementPreview(game.level,game.pieces,id,{orientation,x,y});
 }
 function tapPreview(x,y) {
   if(!selected) {announce('Choose a piece first.');return;}
-  const [ax,ay]=ORIENTATIONS[selected][game.pieces[selected].orientation][0];
-  const placement=anchoredPlacement(game.pieces[selected].orientation,[ax,ay],x,y);
-  pending={anchorX:x,anchorY:y,...previewFor(selected,placement.x,placement.y)};
+  const orientation=currentPlacement(selected).orientation;
+  const placement=anchoredPlacement(orientation,ORIENTATIONS[selected][orientation][0],x,y);
+  pending=previewFor(selected,placement.x,placement.y,orientation);
   render();
-  announce(pending.valid?'That fits. Confirm to place it.':'That position is blocked. Try another square.',pending.valid?'good':'error');
+  announce(pending.valid?'That fits. Confirm to keep this position.':'Blocked preview. Tap another square or rotate again. Your board is unchanged.',pending.valid?'good':'error');
 }
 function selectPiece(id) {
   if(Date.now()<suppressClickUntil||drag) return;
   selected=id;pending=null;render();
-  announce(`Piece ${id} selected. Tap a board square or drag it into place.`);
+  announce(game.pieces[id].x===null?`Piece ${id} selected. Tap a board square or drag it into place.`:`Editing piece ${id}. Rotate, flip, tap a new position or drag it.`);
 }
 const updateTray=createTray(ui.pieces,selectPiece);
 
 function render() {
-  renderBoard(ui.board,{level:game.level,pieces:game.pieces,selected,preview:pending,dragging:drag?.moved?drag.id:null,interactive:true});
-  updateTray(game.pieces,selected);
+  renderBoard(ui.board,{level:game.level,pieces:game.pieces,selected,preview:pending,dragging:drag?.moved?drag.id:pending?.id,interactive:true});
+  updateTray(game.pieces,selected,pending);
   const placed=PIECES.filter(p=>game.pieces[p.id].x!==null).length;
   ui.progress.textContent=`${placed} / 10 pieces`;
   ui.success.hidden=!game.complete;
   ui.undo.disabled=!game.past.length;ui.redo.disabled=!game.future.length;
   ui['answer-viewed'].hidden=!game.viewedAnswer;
   ui['selected-title'].textContent=selected?`Piece ${selected}`:'Pick a piece';
-  ui['selected-location'].textContent=selected?(game.pieces[selected].x===null?'In tray':'On board'):'';
+  const editing=selected&&game.pieces[selected].x!==null;
+  ui['selected-location'].textContent=selected?(editing?'Editing on board':'In tray'):'';
   for(const id of ['left','right','flip']) {ui[id].disabled=!selected;ui[`dock-${id}`].disabled=!selected;}
   ui.return.disabled=!selected||game.pieces[selected].x===null;ui['dock-return'].disabled=ui.return.disabled;
-  ui.place.disabled=!pending?.valid;ui['dock-place'].disabled=ui.place.disabled;
+  const hasChange=pending&&['orientation','x','y'].some(key=>pending[key]!==game.pieces[pending.id][key]);
+  ui.place.disabled=!pending?.valid||!hasChange;ui['dock-place'].disabled=ui.place.disabled;
+  ui.place.textContent=editing?'Apply changes':'Confirm placement';ui['dock-place'].textContent=editing?'Apply':'Place';
   ui.cancel.disabled=!selected;ui['dock-cancel'].disabled=!selected;
-  ui['placement-help'].textContent=selected?`Tap a square to position the lettered ${selected} square there. Then confirm, or drag the piece directly.`:'Tap a piece, then tap a board square. Its lettered square will go there.';
+  ui['placement-help'].textContent=selected?`Tap a square to position the lettered ${selected} square there. Rotate or flip the preview, then ${editing?'apply changes':'confirm'}. Cancel keeps your board unchanged.`:'Tap a piece in the tray or on the board to select it. No need to return placed pieces before editing.';
   ui['mobile-dock'].hidden=!selected;ui['dock-title'].textContent=selected?`Piece ${selected}`:'';
   document.body.classList.toggle('has-selection',Boolean(selected));
 }
 function renderDate() {
+  ui.month.value=String(game.level.month);
+  ui.day.replaceChildren(...Array.from({length:daysInMonth(2000,game.level.month)},(_,i)=>new Option(String(i+1),String(i+1))));
+  ui.day.value=String(game.level.day);ui.weekday.value=String(game.level.weekday);
   ui.targets.replaceChildren(...game.level.labels.map(text=>{
     const span=document.createElement('span');span.className='target-chip';span.textContent=text;return span;
   }));
-  const automatic=weekdayForDate(ui.date.value);
-  ui['weekday-note'].textContent=automatic===game.level.weekday?'Weekday follows the date. You can change it.':`Manual weekday. This date normally falls on ${WEEKDAYS[automatic]}.`;
 }
 function clearImage() {
   if(imageUrl) URL.revokeObjectURL(imageUrl);
   imageUrl=null;ui['image-download'].hidden=true;ui['image-download'].removeAttribute('href');
 }
-function switchDate(resetWeekday=false) {
-  const parts=parseDate(ui.date.value);
-  ui['date-error'].hidden=Boolean(parts);ui.reveal.disabled=!parts;
-  if(!parts) return;
-  if(resetWeekday) ui.weekday.value=String(weekdayForDate(ui.date.value));
+function switchDate(level) {
   cancelDrag();persist();
-  const level=makeLevel(parts.month,parts.day,Number(ui.weekday.value));
   const changed=level.key!==game.level.key;
   if(changed) {
     game=new Game(level,archive.levels[level.key]);selected=null;pending=null;answer=null;
     requestId++;worker?.terminate();worker=null;clearImage();
   }
-  const query=new URLSearchParams({date:ui.date.value,weekday:ui.weekday.value});
-  history.replaceState(null,'',`${location.pathname}?${query}`);
+  history.replaceState(null,'',`${location.pathname}?${selectionQuery(level)}`);
   renderDate();render();persist();announce('Your puzzle is ready.');
   if(ui['answer-dialog'].open) requestAnswer();
 }
-ui.date.addEventListener('change',()=>switchDate(true));
-ui.date.addEventListener('input',()=>{ui.reveal.disabled=!parseDate(ui.date.value);ui['date-error'].hidden=!ui.reveal.disabled;});
-ui.weekday.addEventListener('change',()=>switchDate());
-ui.today.addEventListener('click',()=>{ui.date.value=localDateString();switchDate(true);});
+for(const id of ['month','day','weekday']) ui[id].addEventListener('change',()=>switchDate(puzzleSelection(Number(ui.month.value),Number(ui.day.value),Number(ui.weekday.value))));
+ui['calendar-form'].addEventListener('submit',event=>{
+  event.preventDefault();
+  const level=calendarSelection(ui.date.value.trim());
+  ui['date-error'].hidden=Boolean(level);ui.date.setAttribute('aria-invalid',String(!level));
+  if(level) switchDate(level);
+});
+ui.date.addEventListener('input',()=>{ui['date-error'].hidden=true;ui.date.removeAttribute('aria-invalid');});
+ui.today.addEventListener('click',()=>{
+  ui.date.value=localDateString();ui['date-error'].hidden=true;ui.date.removeAttribute('aria-invalid');
+  switchDate(calendarSelection(ui.date.value));
+});
 
 function afterMove(message) {
-  pending=null;render();persist();announce(game.complete?'A perfect fit! Every piece is in place.':message,'good');
+  selected=null;pending=null;render();persist();announce(game.complete?'A perfect fit! Every piece is in place.':message,'good');
 }
 function transform(operation) {
   if(!selected||drag) return;
-  const anchor=pending?{x:pending.anchorX,y:pending.anchorY}:null;
-  const before=game.pieces[selected].orientation;
+  const placement=currentPlacement(selected),before=placement.orientation;
   if(transformedOrientation(selected,before,operation)===before) {
     announce(`Piece ${selected} has the same shape after that transformation.`);return;
   }
-  const changed=game.transform(selected,operation);
-  if(changed) {
-    render();persist();
-    if(anchor) tapPreview(anchor.x,anchor.y);else announce(`Piece ${selected} ${operation==='flip'?'flipped':'rotated'}.`);
-  } else if(game.pieces[selected].orientation===before) announce('That transformation does not fit. The piece has stayed in its previous position.','error');
+  if(placement.x===null) {
+    game.transform(selected,operation);render();persist();
+    announce(`Piece ${selected} ${operation==='flip'?'flipped':'rotated'}. Tap a board square to place it.`);
+    return;
+  }
+  pending=transformPreview(game.level,game.pieces,selected,placement,operation);
+  render();
+  announce(pending.valid?'Preview fits. Apply to save this change.':'Blocked preview. Tap a new position or rotate again. The original piece is kept.',pending.valid?'good':'error');
 }
 function confirmPlacement() {
   if(!pending?.valid||!selected) return;
@@ -147,7 +157,12 @@ ui['confirm-restart'].addEventListener('click',()=>{
 function boardTap(event) {
   if(Date.now()<suppressClickUntil) return;
   const piece=event.target.closest('[data-piece]');
-  if(piece) {selectPiece(piece.dataset.piece);return;}
+  if(piece) {
+    if(selected===piece.dataset.piece&&event.detail) {
+      const point=boardPoint(event.clientX,event.clientY);tapPreview(point.x,point.y);
+    } else selectPiece(piece.dataset.piece);
+    return;
+  }
   const cell=event.target.closest('[data-cell]');
   if(cell) tapPreview(...cell.dataset.cell.split(',').map(Number));
 }
@@ -166,7 +181,9 @@ const capture=$('play');
 function beginDrag(event) {
   const target=event.target.closest('[data-piece]');
   if(!target||!event.isPrimary||event.button!==0||drag) return;
-  const id=target.dataset.piece,p=game.pieces[id],cells=ORIENTATIONS[id][p.orientation];
+  const id=target.dataset.piece;
+  const showsPreview=target.dataset.preview||(ui.pieces.contains(target)&&pending?.id===id);
+  const p=showsPreview?pending:game.pieces[id],cells=ORIENTATIONS[id][p.orientation];
   let anchor=cells[0];
   if(ui.board.contains(target)) {
     const point=boardPoint(event.clientX,event.clientY);
@@ -181,7 +198,7 @@ function beginDrag(event) {
     const relative=[Math.floor(svgX/100-(4-width)/2),Math.floor(svgY/100-(4-height)/2)];
     if(cells.some(c=>c[0]===relative[0]&&c[1]===relative[1])) anchor=relative;
   }
-  drag={id,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,anchor,moved:false};
+  drag={id,orientation:p.orientation,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,anchor,moved:false,onBoard:ui.board.contains(target),previousSelected:selected,previousPending:pending};
   capture.setPointerCapture(event.pointerId);
 }
 function moveDrag(event) {
@@ -204,20 +221,20 @@ function scrollWhileDragging() {
 }
 function drawDrag(clientX,clientY) {
   const point=boardPoint(clientX,clientY);
-  pending=point.inside?previewFor(drag.id,point.x-drag.anchor[0],point.y-drag.anchor[1]):null;
+  pending=point.inside?previewFor(drag.id,point.x-drag.anchor[0],point.y-drag.anchor[1],drag.orientation):null;
   render();
   if(point.inside) {
     ui['drag-ghost'].hidden=true;
     announce(pending.valid?'Release to place this piece.':'Blocked position. Release to keep the previous position.',pending.valid?'good':'error');
   } else {
-    const p=game.pieces[drag.id],cells=ORIENTATIONS[drag.id][p.orientation];
+    const cells=ORIENTATIONS[drag.id][drag.orientation];
     const w=Math.max(...cells.map(c=>c[0]))+1,h=Math.max(...cells.map(c=>c[1]))+1;
     const ghost=ui['drag-ghost'];
     ghost.setAttribute('viewBox',`0 0 ${w*100} ${h*100}`);
     ghost.style.width=`${w*point.cellSize}px`;ghost.style.height=`${h*point.cellSize}px`;
     ghost.style.left=`${clientX-(drag.anchor[0]+.5)*point.cellSize}px`;
     ghost.style.top=`${clientY-(drag.anchor[1]+.5)*point.cellSize}px`;
-    ghost.replaceChildren(shapeGroup(drag.id,p.orientation));ghost.hidden=false;
+    ghost.replaceChildren(shapeGroup(drag.id,drag.orientation));ghost.hidden=false;
   }
 }
 function releaseCapture(pointerId) {
@@ -229,20 +246,25 @@ function releaseCapture(pointerId) {
 function endDrag(event) {
   if(!drag||event.pointerId!==drag.pointerId) return;
   const finished=drag;drag=null;releaseCapture(finished.pointerId);
-  if(!finished.moved) {selectPiece(finished.id);suppressClickUntil=Date.now()+100;return;}
+  if(!finished.moved) {
+    if(finished.onBoard&&finished.previousSelected===finished.id) {
+      const point=boardPoint(event.clientX,event.clientY);tapPreview(point.x,point.y);
+    } else selectPiece(finished.id);
+    suppressClickUntil=Date.now()+250;return;
+  }
   suppressClickUntil=Date.now()+250;selected=finished.id;
   const point=boardPoint(event.clientX,event.clientY);
   if(inRect(event.clientX,event.clientY,ui.tray.getBoundingClientRect())) {
     game.retrieve(finished.id);afterMove(`Piece ${finished.id} returned to the tray.`);
   } else if(point.inside) {
-    const preview=previewFor(finished.id,point.x-finished.anchor[0],point.y-finished.anchor[1]);
+    const preview=previewFor(finished.id,point.x-finished.anchor[0],point.y-finished.anchor[1],finished.orientation);
     if(preview.valid) {game.place(finished.id,{orientation:preview.orientation,x:preview.x,y:preview.y});afterMove(`Piece ${finished.id} placed.`);}
-    else {pending=null;render();announce('That position does not fit. The previous position is kept.','error');}
-  } else {pending=null;render();announce('Drop cancelled. The previous position is kept.');}
+    else {pending=finished.previousSelected===finished.id?finished.previousPending:null;render();announce('That position does not fit. The previous position is kept.','error');}
+  } else {pending=finished.previousSelected===finished.id?finished.previousPending:null;render();announce('Drop cancelled. The previous position is kept.');}
 }
 function cancelDrag() {
   if(!drag) return;
-  const id=drag.pointerId;drag=null;releaseCapture(id);pending=null;render();announce('Drag cancelled. Your pieces are unchanged.');
+  const finished=drag;drag=null;releaseCapture(finished.pointerId);selected=finished.previousSelected;pending=finished.previousPending;render();announce('Drag cancelled. Your pieces are unchanged.');
 }
 capture.addEventListener('pointerdown',beginDrag);
 capture.addEventListener('pointermove',moveDrag);
@@ -264,7 +286,6 @@ function answerFailure(message) {
   ui['answer-status'].textContent=message;ui['retry-answer'].hidden=false;ui['answer-result'].hidden=true;
 }
 function requestAnswer() {
-  if(!parseDate(ui.date.value)) return;
   answerMode='full';step=0;clearImage();
   ui['answer-date'].textContent=`${game.level.labels[0]} ${game.level.day} / ${game.level.labels[2]}`;
   ui['retry-answer'].hidden=true;ui['answer-result'].hidden=true;

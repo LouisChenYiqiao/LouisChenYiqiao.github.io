@@ -6,7 +6,8 @@ import { makeLevel, emptyPieces, canPlace, validPieces, isComplete, solutionPiec
 import { Game, loadArchive, saveGame, SAVE_KEY } from '../games/calendar-puzzle/state.js';
 import { solveComplete, solveContinuation } from '../games/calendar-puzzle/solver.js';
 import { independentCheck } from './calendar-independent-check.js';
-import { pointerToGrid, anchoredPlacement, dragScrollSpeed } from '../games/calendar-puzzle/interaction.js';
+import { pointerToGrid, anchoredPlacement, dragScrollSpeed, placementPreview, transformPreview } from '../games/calendar-puzzle/interaction.js';
+import { puzzleSelection, calendarSelection, initialSelection, selectionQuery } from '../games/calendar-puzzle/date-selection.js';
 
 const level=makeLevel(12,2,3);
 const solved=solveComplete(level);
@@ -34,6 +35,54 @@ test('local dates, leap years, invalid dates and manually independent weekdays',
   assert.equal(weekdayForDate('2024-02-29'),4);
   const local = new Date(2026,11,2,0,1); assert.equal(localDateString(local),'2026-12-02');
   assert.deepEqual(makeLevel(2,29,6).targets,[[1,0],[0,6],[6,7]]);
+});
+test('independent date selectors preserve weekdays, clamp short months and restore old/new links',()=>{
+  for(let weekday=0;weekday<7;weekday++) {
+    assert.equal(puzzleSelection(2,31,weekday).key,`2-29-${weekday}`);
+    assert.equal(puzzleSelection(4,31,weekday).key,`4-30-${weekday}`);
+    for(let month=1;month<=12;month++) for(let day=1;day<=31;day++) {
+      const selected=puzzleSelection(month,day,weekday);
+      assert.equal(selected.weekday,weekday);
+      assert.deepEqual(initialSelection(new URLSearchParams(selectionQuery(selected))),selected);
+    }
+  }
+  assert.equal(calendarSelection('2024-02-29').key,'2-29-4');
+  assert.equal(calendarSelection('2026-02-29'),null);
+  assert.equal(calendarSelection('2026-11-29').key,'11-29-0');
+  assert.equal(initialSelection(new URLSearchParams('date=2026-12-02&weekday=0')).key,'12-2-0');
+  assert.equal(initialSelection(new URLSearchParams('month=2&day=29&weekday=6')).key,'2-29-6');
+  assert.equal(initialSelection(new URLSearchParams('month=99&day=-1'),'2026-12-02').key,'12-2-3');
+});
+test('placed pieces can rotate through blocked drafts, move over themselves, and commit once',()=>{
+  const game=new Game(level);
+  game.place('A',{orientation:0,x:0,y:5});
+  const original=game.snapshot();
+  const rotated=transformPreview(level,game.pieces,'A',game.pieces.A,'right');
+  assert.equal(rotated.valid,false); // Vertical piece extends past the board.
+  assert.deepEqual(game.snapshot(),original); // A blocked draft never changes or saves the board.
+  const moved=placementPreview(level,game.pieces,'A',{...rotated,x:0,y:3});
+  assert(moved.valid); // Includes its old cell at (0, 5).
+  assert(game.place('A',moved));
+  assert.equal(game.past.length,original.past.length+1);
+  assert.equal(game.pieces.A.x,0);assert.equal(game.pieces.A.y,3);
+  assert(game.undo());assert.deepEqual(game.pieces,original.pieces);
+  assert(game.redo());assert.equal(game.pieces.A.orientation,moved.orientation);
+  const unchanged=game.snapshot();
+  transformPreview(level,game.pieces,'A',game.pieces.A,'left'); // Cancel by discarding a draft.
+  assert.deepEqual(game.snapshot(),unchanged);
+  const beforeAnswer=game.snapshot();solveComplete(game.level);assert.deepEqual(game.snapshot(),beforeAnswer);
+});
+test('draft transformations preserve the lettered anchor for every orientation',()=>{
+  const pieces=emptyPieces();
+  for(const piece of PIECES) for(let orientation=0;orientation<ORIENTATIONS[piece.id].length;orientation++) {
+    const start=placementPreview(level,pieces,piece.id,{orientation,x:2,y:3});
+    for(const operation of ['left','right','flip']) {
+      const next=transformPreview(level,pieces,piece.id,start,operation);
+      assert.equal(next.anchorX,start.anchorX);assert.equal(next.anchorY,start.anchorY);
+      const [ax,ay]=ORIENTATIONS[piece.id][next.orientation][0];
+      assert.equal(next.x+ax,start.anchorX);assert.equal(next.y+ay,start.anchorY);
+    }
+  }
 });
 test('collision, boundary and targets; moves exclude the piece itself',()=>{
   const game=new Game(level);

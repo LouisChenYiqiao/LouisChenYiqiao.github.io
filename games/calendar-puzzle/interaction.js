@@ -1,3 +1,22 @@
+import { ORIENTATIONS, transformedOrientation } from './geometry.js';
+import { canPlace } from './rules.js';
+
+// Drafts never modify the saved board. Even a blocked rotation may be moved
+// somewhere legal before the whole edit is committed as one undoable change.
+export function placementPreview(level, pieces, id, placement) {
+  const { orientation, x, y } = placement;
+  const [ax, ay] = ORIENTATIONS[id][orientation][0];
+  return { id, orientation, x, y, anchorX: x + ax, anchorY: y + ay,
+    valid: canPlace(level, pieces, id, { orientation, x, y }) };
+}
+
+export function transformPreview(level, pieces, id, placement, operation) {
+  const before = placementPreview(level, pieces, id, placement);
+  const orientation = transformedOrientation(id, placement.orientation, operation);
+  const next = anchoredPlacement(orientation, ORIENTATIONS[id][orientation][0], before.anchorX, before.anchorY);
+  return placementPreview(level, pieces, id, next);
+}
+
 // Rendering dimensions never enter the stored puzzle state.
 export function pointerToGrid(rect,clientX,clientY) {
   return {

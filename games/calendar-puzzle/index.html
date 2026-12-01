@@ -26,13 +26,23 @@
 
     <section class="date-panel" aria-label="Choose a puzzle date">
       <div class="date-controls">
-        <label>Date<input id="date" type="date" min="0001-01-01" max="9999-12-31" required></label>
-        <label>Weekday<select id="weekday"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></label>
-        <button id="today" class="button subtle" type="button">Today</button>
-        <button id="reveal" class="button primary reveal" type="button">Reveal answer</button>
+        <div class="date-fields">
+          <label>Month<select id="month"></select></label>
+          <label>Day<select id="day"></select></label>
+          <label class="weekday-field">Weekday<select id="weekday"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></label>
+        </div>
+        <div class="date-actions"><button id="today" class="button subtle" type="button">Today</button><button id="reveal" class="button primary reveal" type="button">Reveal answer</button></div>
       </div>
-      <div class="date-summary"><p>Keep these open <span id="targets" class="target-chips"></span></p><span id="weekday-note">Weekday follows the date. You can change it.</span></div>
-      <p id="date-error" class="error" role="alert" hidden>Choose a valid date to play or reveal an answer.</p>
+      <div class="date-summary"><p>Keep these open <span id="targets" class="target-chips"></span></p><span>Choose any month, day and weekday independently.</span></div>
+      <details class="calendar-date">
+        <summary>Use a calendar date</summary>
+        <form id="calendar-form" novalidate>
+          <label for="date">Calendar date <span>(YYYY-MM-DD)</span></label>
+          <div class="calendar-input"><input id="date" type="text" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" spellcheck="false" aria-describedby="calendar-help date-error"><button class="button subtle" type="submit">Apply date</button></div>
+          <p id="calendar-help">Sets the month, day and weekday together. You can then change any of them above.</p>
+          <p id="date-error" class="error" role="alert" hidden>Enter a valid date as YYYY-MM-DD, such as 2024-02-29.</p>
+        </form>
+      </details>
     </section>
 
     <div id="play" class="play-layout" tabindex="-1">
@@ -64,7 +74,7 @@
 
     <section class="rules" aria-labelledby="rules-title">
       <h2 id="rules-title">A little room for today.</h2>
-      <div class="rule-columns"><p><strong>Leave three squares open.</strong> Cover every other square with all ten pieces. Pieces may turn and flip, but cannot overlap or leave the board.</p><p><strong>Make it your own.</strong> Drag pieces, or tap a piece and a square, then confirm. The letter marks the tap anchor. R rotates, Shift + R turns left, F flips, and Esc cancels.</p><p><strong>Playing with wooden pieces?</strong> Choose your date and weekday, then select <strong>Reveal answer</strong>. See the full board or one piece at a time, and save an image. Your game stays intact.</p></div>
+      <div class="rule-columns"><p><strong>Leave three squares open.</strong> Cover every other square with all ten pieces. Pieces may turn and flip, but cannot overlap or leave the board.</p><p><strong>Make it your own.</strong> Drag pieces, or tap a piece and a square, then confirm. Select a placed piece to rotate, flip or move it right on the board. Apply changes when the preview fits; Cancel keeps its old position. R rotates, Shift + R turns left, F flips, and Esc cancels.</p><p><strong>Playing with wooden pieces?</strong> Choose your month, day and weekday, then select <strong>Reveal answer</strong>. See the full board or one piece at a time, and save an image. Your game stays intact.</p></div>
     </section>
   </main>
   <footer class="game-footer shell"><span>LouisQiao / Little things</span><span>Made for a moment of quiet play.</span></footer>

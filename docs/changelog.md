@@ -2,6 +2,15 @@
 
 ## 2026-12-02
 
+### Calendar puzzle interaction fixes
+
+- Replaced the localized native date picker with independent English month, day and weekday selectors. Added an optional ISO calendar-date field with explicit weekday calculation.
+- Separated narrow-screen fields and actions to prevent overlap, including at 320px width.
+- Added direct on-board editing with rotatable and flippable previews, self-overlapping moves, explicit Apply/Cancel and one-step undo. Blocked drafts preserve the last legal board.
+- Kept previous share links, browser saves, answers and deployment routing compatible.
+
+### Initial calendar puzzle
+
 - Added the self-contained English calendar puzzle at `/games/calendar-puzzle/` and a quiet homepage entry after Notes.
 - Added mouse/touch dragging, tap placement, real rotations and reflections, undo/redo and versioned browser saves.
 - Added independent full-answer viewing, cumulative piece steps and PNG export, backed by a local Web Worker exact-cover solver.
